@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 40'%3E%3Cpath d='M15 1.5C8 1.5 2.5 7 2.5 14c0 9.3 12.5 24.5 12.5 24.5S27.5 23.3 27.5 14C27.5 7 22 1.5 15 1.5z' fill='%23b0593a'/%3E%3Ccircle cx='15' cy='14' r='8.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <script src="region-data.js"></script>
+<script src="snapshot.js"></script>
 <script src="vendor/leaflet.js"></script>
 <style>
 :root{--paper:#faf7f1;--card:#fffdf9;--ink:#22302e;--soft:#61716e;--faint:#98a29f;--line:#e7dfd2;--line2:#f1ebe1;--green:#2f6b5f;--greenbg:#e9f1ed;--clay:#b0593a;--claybg:#f8ede7;--gold:#b58a42;--goldbg:#f7f0e2}
@@ -27,6 +28,16 @@ h1{font-family:"Songti SC","STSong",serif;font-size:24px;font-weight:600;line-he
 .stat b{display:block;font-size:18px;font-weight:600;color:var(--green);line-height:1.3}
 .stat span{font-size:10px;color:var(--faint)}
 .stat.lit b{color:var(--clay)}
+.snapbtn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:13px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:600}
+.snapbtn:hover{border-color:var(--clay);color:var(--clay)}
+.snapbtn .n{font-size:10.5px;color:var(--faint);font-weight:400}
+body.snapmode #snapOpenBtn{display:none}
+body.snapmode .edit-only{display:none}
+#snapbar{display:none}
+body.snapmode #snapbar{display:block}
+.snapbar{background:var(--goldbg);border-radius:11px;padding:12px 14px;margin:0 0 12px;font-size:12px;color:#7a5f2e;line-height:1.8}
+.snapbar b{font-size:13px}
+.snapbar .ract{margin-top:8px}
 .pane{padding:15px 22px 30px}
 .sec{font-size:12.5px;font-weight:600;color:var(--ink);margin:16px 0 9px;display:flex;align-items:center;justify-content:space-between}
 .sec .n{font-size:10.8px;color:var(--faint);font-weight:400}
@@ -101,10 +112,20 @@ a.leaflet-popup-close-button{color:var(--faint)}
       <div class="stat lit"><b data-stat="lit">0</b><span>已点亮</span></div>
       <div class="stat"><b data-stat="photos">0</b><span>张照片</span></div>
     </div>
+    <button id="snapOpenBtn" class="snapbtn" type="button">我的地图 <span class="n" id="snapHint">内置快照 · 只读</span></button>
   </div>
   <div class="pane">
-    <div class="sec">添加一条足迹 <span class="n" id="optCount">—</span></div>
-    <div class="form">
+    <div id="snapbar" class="snapbar">
+      <b>我的地图 · 只读快照</b><br>
+      内置的成果地图，共 <b id="snapCount">—</b> 站，仅可查看；「复制为副本」后即可在此基础上编辑，改完导出 JSON。
+      <div class="ract">
+        <button class="ab" id="snapCopyBtn" type="button">复制为副本（可编辑）</button>
+        <button class="ab" id="snapBackBtn" type="button">返回我的旅行</button>
+      </div>
+    </div>
+
+    <div class="sec edit-only">添加一条足迹 <span class="n" id="optCount">—</span></div>
+    <div class="form edit-only">
       <div class="two">
         <div class="fl"><label for="prov">省份 / 省级行政区</label><select id="prov"><option value>请选择</option></select></div>
         <div class="fl"><label for="city">城市 / 地区（联动）</label><select id="city"><option value>请先选省份</option></select></div>
@@ -116,12 +137,12 @@ a.leaflet-popup-close-button{color:var(--faint)}
       <div id="msg" role="status"></div>
     </div>
 
-    <div class="sec">旅行足迹与照片 <span class="n" id="cnt">—</span></div>
+    <div class="sec" id="listSec">旅行足迹与照片 <span class="n" id="cnt">—</span></div>
     <div id="list"><div class="empty">加载中…</div></div>
     <div id="routebox"></div>
 
-    <div class="sec">数据备份 <span class="n">换设备 / 清缓存前先导出</span></div>
-    <div class="ract" style="margin-top:0">
+    <div class="sec edit-only">数据备份 <span class="n">换设备 / 清缓存前先导出</span></div>
+    <div class="ract edit-only" style="margin-top:0">
       <button class="ab" id="exportBtn" type="button">导出备份（JSON）</button>
       <button class="ab" id="importBtn" type="button">导入备份</button>
     </div>
@@ -148,9 +169,30 @@ a.leaflet-popup-close-button{color:var(--faint)}
 "use strict";
 var LS_KEY = "td_records_v1";
 var rows = [], PHOTOS = {}, pending = [], previewUrls = [];
+var SNAP = null, SNAP_PHOTOS = {}, snapMode = false;
 var provSel = document.getElementById("prov"), citySel = document.getElementById("city");
 var msg = document.getElementById("msg"), list = document.getElementById("list");
 var submitBtn = document.getElementById("submit");
+
+/* 内置快照（我的地图，只读）：snapshot.js 提供，替换该文件即可更新快照 */
+(function initSnapshot(){
+  try{
+    if (window.TRAVEL_SNAPSHOT && Array.isArray(window.TRAVEL_SNAPSHOT.records)){
+      SNAP = { records: window.TRAVEL_SNAPSHOT.records, photos: window.TRAVEL_SNAPSHOT.photos || {} };
+      SNAP_PHOTOS = SNAP.photos;
+    }
+  }catch(e){ SNAP = null; }
+  var btn = document.getElementById("snapOpenBtn");
+  if (!SNAP){ btn.style.display = "none"; return; }
+  var cnt = 0;
+  for (var i = 0; i < SNAP.records.length; i++){
+    var la = Number(SNAP.records[i]["纬度"]), ln = Number(SNAP.records[i]["经度"]);
+    if (isFinite(la) && isFinite(ln) && la && ln) cnt++;
+  }
+  document.getElementById("snapCount").textContent = SNAP.records.length;
+  if (!cnt) document.getElementById("snapHint").textContent = "快照无有效坐标";
+})();
+function photosMap(){ return snapMode ? SNAP_PHOTOS : PHOTOS; }
 
 function escapeHtml(s){
   return String(s == null ? "" : s).split("&").join("&amp;").split("<").join("&lt;")
@@ -458,9 +500,9 @@ function fitRoute(){
   try{ map.fitBounds(pts, { padding: [40, 40], maxZoom: 10.5 }); }catch(e){}
 }
 function iwHtml(r){
-  var imgs = r["照片"] || [], lit = imgs.length && PHOTOS[imgs[0].key];
+  var imgs = r["照片"] || [], pm = photosMap(), lit = imgs.length && pm[imgs[0].key];
   var h = '<div class="iw">';
-  if (lit) h += '<img src="' + escapeHtml(PHOTOS[imgs[0].key]) + '" alt="">';
+  if (lit) h += '<img src="' + escapeHtml(pm[imgs[0].key]) + '" alt="">';
   h += '<h4>' + escapeHtml(r["城市"]) + '</h4><div class="l">' + escapeHtml(r["省份"]) + ' ｜ 第 ' + escapeHtml(r["顺序"]) + ' 站'
     + (imgs.length ? ' · 已点亮 ' + imgs.length + ' 张' : ' · 未点亮') + '</div>'
     + (r["到访日期"] ? '<div class="l">到访：' + escapeHtml(r["到访日期"]) + '</div>' : '')
@@ -469,15 +511,15 @@ function iwHtml(r){
 }
 function renderMap(){
   layer.clearLayers(); markersById = {};
-  var path = [];
+  var pm = photosMap(), path = [];
   rows.forEach(function(r, i){
     var lat = Number(r["纬度"]), lng = Number(r["经度"]);
     if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) return;
-    var imgs = r["照片"] || [], lit = imgs.length && PHOTOS[imgs[0].key];
+    var imgs = r["照片"] || [], lit = imgs.length && pm[imgs[0].key];
     var mk;
     if (lit){
       mk = L.marker([lat, lng], {
-        icon: L.icon({ iconUrl: PHOTOS[imgs[0].key], iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -18], className: "photo-pin" })
+        icon: L.icon({ iconUrl: pm[imgs[0].key], iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -18], className: "photo-pin" })
       });
     } else {
       mk = L.marker([lat, lng], {
@@ -513,13 +555,13 @@ function renderList(){
     if (lit){
       h += '<div class="rph">';
       imgs.forEach(function(im, j){
-        var src = PHOTOS[im.key];
+        var src = photosMap()[im.key];
         if (src) h += '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(im.title || "照片") + '" loading="lazy" data-photo="' + escapeHtml(r.id) + '" data-idx="' + j + '">';
       });
       h += '</div>';
     }
     h += '<div class="ract"><button class="ab" data-loc="' + escapeHtml(r.id) + '">在地图查看</button>'
-      + '<button class="ab del" data-del="' + escapeHtml(r.id) + '">删除记录</button></div></div>';
+      + (snapMode ? '' : '<button class="ab del" data-del="' + escapeHtml(r.id) + '">删除记录</button>') + '</div></div>';
   });
   list.innerHTML = sanitizeHtml(h);
   var total = 0;
@@ -541,6 +583,7 @@ function refresh(){
 /* ---------- 提交 ---------- */
 function newId(){ return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function doSubmit(){
+  if (snapMode) return;
   var pc = provSel.value, cn = citySel.value;
   if (!pc || !cn){ say("请先选择省份和城市"); return; }
   var p = provOf(pc), c = cityOf(pc, cn);
@@ -589,8 +632,8 @@ list.addEventListener("click", function(e){
     var r = null, rid = ph.getAttribute("data-photo");
     for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === rid) r = rows[i];
     var im = r && r["照片"] ? r["照片"][Number(ph.getAttribute("data-idx"))] : null;
-    if (im && PHOTOS[im.key]){
-      document.getElementById("lbImg").src = PHOTOS[im.key];
+    if (im && photosMap()[im.key]){
+      document.getElementById("lbImg").src = photosMap()[im.key];
       document.getElementById("lbCap").textContent = (r["城市"] || "") + " · " + (r["到访日期"] || "未填日期") + " · " + (im.title || "照片");
       document.getElementById("lightbox").style.display = "flex";
     }
@@ -607,6 +650,7 @@ list.addEventListener("click", function(e){
   }
   var de = t.closest("[data-del]");
   if (de){
+    if (snapMode) return;
     var id = de.getAttribute("data-del");
     if (!window.confirm("删除这条足迹及其照片记录？")) return;
     var rec = null;
@@ -633,6 +677,66 @@ function closeLightbox(){
 }
 document.getElementById("lbClose").onclick = closeLightbox;
 document.getElementById("lightbox").onclick = function(e){ if (e.target.id === "lightbox") closeLightbox(); };
+
+/* ---------- 快照模式：我的地图（只读 / 复制为副本） ---------- */
+function byOrder(a, b){ return (Number(a["顺序"]) || 0) - (Number(b["顺序"]) || 0); }
+function applyView(){
+  setStats(); renderList();
+  try{ renderMap(); }catch(e){}
+  document.getElementById("cnt").textContent = rows.length + " 条记录";
+  document.getElementById("listSec").firstChild.textContent = snapMode ? "我的地图 · 足迹与照片 " : "旅行足迹与照片 ";
+}
+function enterSnapshot(){
+  if (!SNAP){ say("快照数据未加载"); return; }
+  snapMode = true;
+  document.body.classList.add("snapmode");
+  rows = SNAP.records.slice().sort(byOrder);
+  applyView(); fitRoute();
+  document.getElementById("side").scrollTop = 0;
+  say("");
+}
+function exitSnapshot(){
+  snapMode = false;
+  document.body.classList.remove("snapmode");
+  loadRecords();
+  applyView(); fitRoute();
+  say("已返回我的旅行");
+}
+function copySnapshotAsDraft(){
+  if (!SNAP || !SNAP.records.length){ say("快照数据为空"); return; }
+  var localCnt = 0;
+  try{ localCnt = (JSON.parse(localStorage.getItem(LS_KEY) || "[]") || []).length; }catch(e){}
+  if (!window.confirm("将「我的地图」的 " + SNAP.records.length + " 条足迹复制为可编辑副本，并替换你当前的 " + localCnt + " 条本地记录。确定吗？")) return;
+  var photos = SNAP.photos || {};
+  openDB().then(function(db){
+    return new Promise(function(res, rej){
+      try{
+        var tx = db.transaction(STORE_PHOTOS, "readwrite"), st = tx.objectStore(STORE_PHOTOS);
+        var newRows = SNAP.records.map(function(r, i){
+          var rec = {}, k;
+          for (k in r) if (Object.prototype.hasOwnProperty.call(r, k)) rec[k] = r[k];
+          rec.id = newId();
+          rec["顺序"] = i + 1;
+          rec["照片"] = (rec["照片"] || []).map(function(im, j){
+            var nk = rec.id + "::" + j;
+            if (photos[im.key]){ st.put(photos[im.key], nk); PHOTOS[nk] = photos[im.key]; }
+            return { title: im.title || "photo.jpg", key: nk };
+          });
+          return rec;
+        });
+        tx.oncomplete = function(){ res(newRows); };
+        tx.onerror = function(){ rej(new Error("照片写入失败")); };
+      }catch(e){ rej(e); }
+    });
+  }).then(function(newRows){
+    rows = newRows; saveRecords();
+    exitSnapshot();
+    say("已复制为副本（" + rows.length + " 条），现在可以自由编辑；改完点「导出备份」保存 JSON");
+  }).catch(function(err){ say("复制失败：" + (err && err.message ? err.message : "未知错误")); });
+}
+document.getElementById("snapOpenBtn").onclick = enterSnapshot;
+document.getElementById("snapBackBtn").onclick = exitSnapshot;
+document.getElementById("snapCopyBtn").onclick = copySnapshotAsDraft;
 
 /* ---------- 备份导出 / 导入 ---------- */
 document.getElementById("exportBtn").onclick = function(){
