@@ -141,10 +141,11 @@ a.leaflet-popup-close-button{color:var(--faint)}
     <div id="list"><div class="empty">加载中…</div></div>
     <div id="routebox"></div>
 
-    <div class="sec edit-only">数据备份 <span class="n">换设备 / 清缓存前先导出</span></div>
+    <div class="sec edit-only">数据管理 <span class="n">换设备 / 清缓存前先导出</span></div>
     <div class="ract edit-only" style="margin-top:0">
       <button class="ab" id="exportBtn" type="button">导出备份（JSON）</button>
       <button class="ab" id="importBtn" type="button">导入备份</button>
+      <button class="ab del" id="deleteAllBtn" type="button">删除所有足迹</button>
     </div>
 
     <div class="src">
@@ -753,6 +754,26 @@ document.getElementById("exportBtn").onclick = function(){
   }).catch(function(err){ say("导出失败：" + (err && err.message ? err.message : "未知错误")); });
 };
 document.getElementById("importBtn").onclick = function(){ document.getElementById("importFile").click(); };
+document.getElementById("deleteAllBtn").onclick = function(){
+  if (snapMode) return;
+  if (!rows.length){ say("当前没有足迹可删除"); return; }
+  if (!window.confirm("确定删除全部 " + rows.length + " 条足迹吗？关联照片会一并清除，删除后无法恢复（建议先导出备份）。")) return;
+  openDB().then(function(db){
+    return new Promise(function(res, rej){
+      try{
+        var tx = db.transaction(STORE_PHOTOS, "readwrite"), st = tx.objectStore(STORE_PHOTOS);
+        st.clear();
+        tx.oncomplete = function(){ res(); };
+        tx.onerror = function(){ rej(new Error("照片清理失败")); };
+      }catch(e){ rej(e); }
+    });
+  }).then(function(){
+    PHOTOS = {}; rows = [];
+    try{ localStorage.removeItem(LS_KEY); }catch(e){}
+    refresh();
+    say("已删除全部足迹");
+  }).catch(function(err){ say("删除失败：" + (err && err.message ? err.message : "未知错误")); });
+};
 document.getElementById("importFile").onchange = function(e){
   var f = e.target.files && e.target.files[0];
   e.target.value = "";
