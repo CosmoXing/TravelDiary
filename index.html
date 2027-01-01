@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的旅行地图记事本 · 全国省市版</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 40'%3E%3Cpath d='M15 1.5C8 1.5 2.5 7 2.5 14c0 9.3 12.5 24.5 12.5 24.5S27.5 23.3 27.5 14C27.5 7 22 1.5 15 1.5z' fill='%23b0593a'/%3E%3Ccircle cx='15' cy='14' r='8.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<script src="region-data.js"></script>
+<script src="vendor/leaflet.js"></script>
+<style>
+:root{--paper:#faf7f1;--card:#fffdf9;--ink:#22302e;--soft:#61716e;--faint:#98a29f;--line:#e7dfd2;--line2:#f1ebe1;--green:#2f6b5f;--greenbg:#e9f1ed;--clay:#b0593a;--claybg:#f8ede7;--gold:#b58a42;--goldbg:#f7f0e2}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{display:flex;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased}
+#side{width:404px;flex-shrink:0;height:100vh;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);z-index:5}
+#map{flex:1;height:100vh;min-width:0;position:relative;background:#e8e4da}
+#side::-webkit-scrollbar{width:7px}#side::-webkit-scrollbar-thumb{background:#ded5c7;border-radius:4px}
+button,input,select,textarea{font-family:inherit}button{cursor:pointer}
+img,svg,canvas,iframe{max-width:100%}
+.hd{padding:22px 22px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fdfbf6,var(--card))}
+.kicker{font-size:10.5px;letter-spacing:.2em;color:var(--clay);font-weight:600;margin-bottom:9px}
+h1{font-family:"Songti SC","STSong",serif;font-size:24px;font-weight:600;line-height:1.3}
+.hd p{font-size:12.3px;color:var(--soft);margin-top:6px;line-height:1.75}
+.stats{display:flex;gap:7px;margin-top:13px}
+.stat{flex:1;background:var(--paper);border-radius:9px;padding:8px;text-align:center}
+.stat b{display:block;font-size:18px;font-weight:600;color:var(--green);line-height:1.3}
+.stat span{font-size:10px;color:var(--faint)}
+.stat.lit b{color:var(--clay)}
+.pane{padding:15px 22px 30px}
+.sec{font-size:12.5px;font-weight:600;color:var(--ink);margin:16px 0 9px;display:flex;align-items:center;justify-content:space-between}
+.sec .n{font-size:10.8px;color:var(--faint);font-weight:400}
+.form{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px}
+.fl{margin-bottom:10px}
+.fl label{display:block;font-size:10.8px;color:var(--faint);margin-bottom:4px}
+.fl select,.fl input,.fl textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;background:var(--card);color:var(--ink);line-height:1.6}
+.fl textarea{min-height:46px;resize:vertical}
+.fl select:focus,.fl input:focus,.fl textarea:focus{outline:none;border-color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.filebtn{display:block;width:100%;border:1px dashed var(--line);border-radius:8px;padding:11px;text-align:center;font-size:12.5px;color:var(--soft);background:var(--card)}
+.filebtn:hover{border-color:var(--green);color:var(--green)}
+#preview{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#preview img{width:52px;height:52px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+#submit{width:100%;margin-top:12px;padding:10px;border:none;border-radius:8px;background:var(--green);color:#fff;font-size:13.5px;font-weight:600}
+#submit:disabled{opacity:.55;cursor:not-allowed}
+#msg{min-height:18px;font-size:11.8px;color:var(--clay);margin-top:8px;line-height:1.6}
+.rec{border:1px solid var(--line);border-radius:11px;padding:11px;margin-bottom:8px;background:var(--card)}
+.rec.lit{border-color:#e6cdbc;background:#fffbf7}
+.rrow{display:flex;align-items:center;gap:8px}
+.ord{width:22px;height:22px;border-radius:50%;background:var(--green);color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rec.lit .ord{background:var(--clay)}
+.rnm{font-size:13.5px;font-weight:600;flex:1}
+.rnm small{font-size:10.5px;color:var(--faint);font-weight:400;margin-left:4px}
+.badge{font-size:10.2px;padding:2px 6px;border-radius:5px;background:var(--line2);color:var(--faint)}
+.badge.lit{background:var(--claybg);color:var(--clay)}
+.rmeta{font-size:11.5px;color:var(--soft);margin-top:6px;line-height:1.7}
+.rph{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.rph img{width:56px;height:56px;object-fit:cover;border-radius:7px;border:1px solid var(--line);cursor:pointer}
+.ract{display:flex;gap:6px;margin-top:8px}
+.ab{font-size:11px;padding:3px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--soft)}
+.ab:hover{border-color:var(--green);color:var(--green)}
+.ab.del:hover{border-color:var(--clay);color:var(--clay)}
+.empty{font-size:12.5px;color:var(--faint);background:var(--paper);border:1px dashed var(--line);border-radius:10px;padding:16px;text-align:center;line-height:1.8}
+.routebox{background:var(--goldbg);border-radius:10px;padding:11px 13px;margin:12px 0;font-size:12px;color:#7a5f2e;line-height:1.8}
+.src{font-size:10.8px;color:var(--faint);line-height:1.8;margin-top:16px;padding-top:13px;border-top:1px solid var(--line2)}
+#legend{position:absolute;bottom:16px;right:16px;z-index:500;background:rgba(255,253,249,.95);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:11px;color:var(--soft);line-height:1.9;pointer-events:none}
+#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.iw{font-family:-apple-system,"PingFang SC",sans-serif;max-width:230px;line-height:1.65}
+.iw img{width:200px;max-height:140px;object-fit:cover;border-radius:7px;display:block;margin-bottom:6px}
+.iw h4{font-size:14px;margin-bottom:3px}
+.iw .l{font-size:11.5px;color:#61716e}
+.iw .n{font-size:11.5px;color:#2f6b5f;margin-top:5px;font-style:italic}
+#lightbox{position:fixed;inset:0;background:rgba(24,32,30,.84);z-index:900;display:none;align-items:center;justify-content:center;flex-direction:column;padding:24px}
+#lightbox img{max-width:88vw;max-height:76vh;border-radius:10px}
+#lightbox .cap{color:#fff;font-size:13px;margin-top:12px;text-align:center}
+#lightbox .x{position:absolute;top:20px;right:26px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:50%;width:34px;height:34px;font-size:17px}
+.leaflet-popup-content-wrapper{background:var(--card);color:var(--ink);border-radius:10px;box-shadow:0 3px 14px rgba(34,48,46,.22)}
+.leaflet-popup-content{margin:12px 14px;line-height:1.65}
+a.leaflet-popup-close-button{color:var(--faint)}
+.photo-pin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 5px rgba(34,48,46,.4)}
+.leaflet-control-attribution{background:rgba(255,253,249,.85);color:var(--faint);font-size:10px}
+.leaflet-control-attribution a{color:var(--soft)}
+@media(max-width:640px){
+  body{flex-direction:column-reverse}
+  #side{width:100%;height:52vh;border-right:none;border-top:1px solid var(--line)}
+  #map{height:48vh;width:100%;flex:none}
+  .two{grid-template-columns:1fr}
+  .hd,.pane{padding-left:16px;padding-right:16px}
+  #legend{display:none}
+}
+</style>
+</head>
+<body>
+<div id="side">
+  <div class="hd">
+    <div class="kicker">T R A V E L &nbsp; N O T E B O O K &nbsp; · &nbsp; L O C A L</div>
+    <h1>我的旅行地图记事本</h1>
+    <p>按省 / 市两级下拉选择去过的城市，上传照片即点亮。所有足迹、照片和记录保存在浏览器本地，刷新后再打开仍在，不上传任何服务器。</p>
+    <div class="stats">
+      <div class="stat"><b data-stat="cities">0</b><span>座城市</span></div>
+      <div class="stat lit"><b data-stat="lit">0</b><span>已点亮</span></div>
+      <div class="stat"><b data-stat="photos">0</b><span>张照片</span></div>
+    </div>
+  </div>
+  <div class="pane">
+    <div class="sec">添加一条足迹 <span class="n" id="optCount">—</span></div>
+    <div class="form">
+      <div class="two">
+        <div class="fl"><label for="prov">省份 / 省级行政区</label><select id="prov"><option value>请选择</option></select></div>
+        <div class="fl"><label for="city">城市 / 地区（联动）</label><select id="city"><option value>请先选省份</option></select></div>
+      </div>
+      <div class="fl"><label for="date">到访日期</label><input id="date" type="date"></div>
+      <div class="fl"><label for="note">一句话记录</label><textarea id="note" placeholder="那天的天气、吃过的一碗米线、或任何想留下的…"></textarea></div>
+      <div class="fl"><label>城市照片（可多选，点亮后地图显示照片）</label><button class="filebtn" id="pickPhoto" type="button">＋ 选择照片</button><div id="preview"></div></div>
+      <button disabled id="submit" type="button">保存这条足迹</button>
+      <div id="msg" role="status"></div>
+    </div>
+
+    <div class="sec">旅行足迹与照片 <span class="n" id="cnt">—</span></div>
+    <div id="list"><div class="empty">加载中…</div></div>
+    <div id="routebox"></div>
+
+    <div class="sec">数据备份 <span class="n">换设备 / 清缓存前先导出</span></div>
+    <div class="ract" style="margin-top:0">
+      <button class="ab" id="exportBtn" type="button">导出备份（JSON）</button>
+      <button class="ab" id="importBtn" type="button">导入备份</button>
+    </div>
+
+    <div class="src">
+      省市数据口径：民政部行政区划代码（省级 34、地级 / 直辖市区县 450），中心坐标为城市中心示意点；中国台湾暂无地级细分数据，按「全域」列出。<br>
+      底图：高德地图（GCJ-02）。记录保存在浏览器 localStorage，照片压缩后保存在 IndexedDB，均为纯本地存储；清除浏览器数据会丢失记录，请先用「导出备份」保存。
+    </div>
+  </div>
+</div>
+
+<div id="map">
+  <div id="legend">
+    <div><i style="background:#98a29f"></i>已记录 · 未点亮</div>
+    <div><i style="background:#b0593a"></i>已点亮 · 显示照片</div>
+    <div><i style="background:#b58a42"></i>路线（按记录顺序）</div>
+  </div>
+</div>
+<input accept="image/*" id="photo" multiple type="file" style="display:none">
+<input accept="application/json,.json" id="importFile" type="file" style="display:none">
+<div id="lightbox"><button class="x" id="lbClose">×</button><img alt id="lbImg" src><div class="cap" id="lbCap"></div></div>
+
+<script>
+"use strict";
+var LS_KEY = "td_records_v1";
+var rows = [], PHOTOS = {}, pending = [], previewUrls = [];
+var provSel = document.getElementById("prov"), citySel = document.getElementById("city");
+var msg = document.getElementById("msg"), list = document.getElementById("list");
+var submitBtn = document.getElementById("submit");
+
+function escapeHtml(s){
+  return String(s == null ? "" : s).split("&").join("&amp;").split("<").join("&lt;")
+    .split(">").join("&gt;").split('"').join("&quot;").split("'").join("&#39;");
+}
+function sanitizeHtml(html){
+  var doc = new DOMParser().parseFromString(String(html == null ? "" : html), "text/html");
+  var kill = doc.body.querySelectorAll("script,style,iframe,object,embed,link,meta,base,form,svg");
+  for (var i = 0; i < kill.length; i++){ if (kill[i].parentNode) kill[i].parentNode.removeChild(kill[i]); }
+  var all = doc.body.querySelectorAll("*");
+  for (var j = 0; j < all.length; j++){
+    var at = all[j].attributes;
+    for (var k = at.length - 1; k >= 0; k--){
+      var nm = at[k].name.toLowerCase();
+      var v = String(at[k].value || "").toLowerCase();
+      var cv = v.split(" ").join("").split("\n").join("").split("\t").join("").split("\r").join("");
+      if (nm.indexOf("on") === 0){ all[j].removeAttribute(at[k].name); continue; }
+      if ((nm === "src" || nm === "href" || nm === "srcdoc" || nm === "style" || nm === "xlink:href") &&
+          (cv.indexOf("javascript:") >= 0 || cv.indexOf("data:text/html") >= 0)){
+        all[j].removeAttribute(at[k].name);
+      }
+    }
+  }
+  return doc.body.innerHTML;
+}
+function say(t){ msg.textContent = t || ""; }
+function setStats(){
+  var lit = 0, ph = 0;
+  for (var i = 0; i < rows.length; i++){
+    var imgs = rows[i]["照片"];
+    if (imgs && imgs.length){ lit++; ph += imgs.length; }
+  }
+  document.querySelector('[data-stat="cities"]').textContent = rows.length;
+  document.querySelector('[data-stat="lit"]').textContent = lit;
+  document.querySelector('[data-stat="photos"]').textContent = ph;
+}
+
+/* ---------- 省市联动 ---------- */
+function provOf(pc){
+  if (typeof REGION_DATA === "undefined" || !REGION_DATA) return null;
+  for (var i = 0; i < REGION_DATA.length; i++) if (REGION_DATA[i].pc === pc) return REGION_DATA[i];
+  return null;
+}
+function cityOf(pc, n){
+  var p = provOf(pc); if (!p) return null;
+  for (var i = 0; i < p.cities.length; i++) if (p.cities[i].n === n) return p.cities[i];
+  return null;
+}
+function initSelects(){
+  if (typeof REGION_DATA === "undefined" || !REGION_DATA || !REGION_DATA.length){
+    say("省市数据未加载，请刷新页面重试"); return;
+  }
+  var cityTotal = 0;
+  for (var i = 0; i < REGION_DATA.length; i++){
+    cityTotal += REGION_DATA[i].cities.length;
+    var o = document.createElement("option");
+    o.value = REGION_DATA[i].pc; o.textContent = REGION_DATA[i].p;
+    provSel.appendChild(o);
+  }
+  document.getElementById("optCount").textContent = REGION_DATA.length + " 省级 · " + cityTotal + " 市级选项";
+}
+function fillCities(pc){
+  while (citySel.options.length > 1) citySel.remove(1);
+  var p = provOf(pc);
+  if (!p){ citySel.options[0].textContent = "请先选省份"; return; }
+  citySel.options[0].textContent = "请选择（" + p.cities.length + " 个）";
+  for (var i = 0; i < p.cities.length; i++){
+    var o = document.createElement("option");
+    o.value = p.cities[i].n;
+    o.textContent = p.cities[i].n + "（" + p.cities[i].k + "）";
+    citySel.appendChild(o);
+  }
+}
+initSelects();
+provSel.onchange = function(){ fillCities(provSel.value); };
+
+/* ---------- 本地存储：记录 localStorage / 照片 IndexedDB ---------- */
+function loadRecords(){
+  try{ rows = JSON.parse(localStorage.getItem(LS_KEY) || "[]") || []; }
+  catch(e){ rows = []; }
+  rows.sort(function(a, b){ return (Number(a["顺序"]) || 0) - (Number(b["顺序"]) || 0); });
+}
+function saveRecords(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(rows)); }
+  catch(e){ say("本地保存失败（存储空间不足？）"); }
+}
+var DB_NAME = "travel_diary_db", STORE_PHOTOS = "photos", STORE_PENDING = "pending";
+function openDB(){
+  return new Promise(function(res, rej){
+    if (!window.indexedDB) return rej(new Error("浏览器不支持 IndexedDB"));
+    var r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = function(e){
+      var d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_PHOTOS)) d.createObjectStore(STORE_PHOTOS);
+      if (!d.objectStoreNames.contains(STORE_PENDING)) d.createObjectStore(STORE_PENDING);
+    };
+    r.onerror = function(){ rej(new Error("IndexedDB 打开失败")); };
+    r.onsuccess = function(e){ res(e.target.result); };
+  });
+}
+function idbRun(store, mode, fn){
+  return openDB().then(function(d){
+    return new Promise(function(res, rej){
+      try{
+        var tx = d.transaction(store, mode), st = tx.objectStore(store);
+        fn(st);
+        tx.oncomplete = function(){ res(); };
+        tx.onerror = function(){ rej(new Error("IndexedDB 操作失败")); };
+        tx.onabort = function(){ rej(new Error("IndexedDB 操作中止")); };
+      }catch(e){ rej(e); }
+    });
+  });
+}
+function idbPut(store, key, val){ return idbRun(store, "readwrite", function(st){ st.put(val, key); }); }
+function idbDel(store, key){ return idbRun(store, "readwrite", function(st){ st.delete(key); }); }
+function idbGetAll(store){
+  return openDB().then(function(d){
+    return new Promise(function(res, rej){
+      try{
+        var st = d.transaction(store, "readonly").objectStore(store);
+        var vals = [], keys = [], failed = false, pendingCnt = 2;
+        function done(){
+          if (failed) return;
+          var obj = {};
+          for (var i = 0; i < vals.length; i++) obj[String(keys[i])] = vals[i];
+          res(obj);
+        }
+        function onErr(){ if (!failed){ failed = true; rej(new Error("IndexedDB 读取失败")); } }
+        if (st.getAll && st.getAllKeys){
+          var vq = st.getAll(), kq = st.getAllKeys();
+          vq.onsuccess = function(){ vals = vq.result || []; if (--pendingCnt === 0) done(); };
+          vq.onerror = onErr;
+          kq.onsuccess = function(){ keys = kq.result || []; if (--pendingCnt === 0) done(); };
+          kq.onerror = onErr;
+        } else {
+          pendingCnt = 1;
+          var cur = st.openCursor();
+          cur.onsuccess = function(){
+            if (cur.result){ vals.push(cur.result.value); keys.push(cur.result.key); cur.result.continue(); }
+            else done();
+          };
+          cur.onerror = onErr;
+        }
+      }catch(e){ rej(e); }
+    });
+  });
+}
+function loadPhotos(){ return idbGetAll(STORE_PHOTOS).then(function(m){ PHOTOS = m || {}; }).catch(function(){ PHOTOS = {}; }); }
+
+/* ---------- 待上传照片的暂存（刷新不丢，48 小时过期） ---------- */
+var PFLAG = "td_pending_flag_" + location.pathname;
+function pKey(i){ return "p::" + i; }
+function cachePending(files){
+  var flag = null;
+  try{ flag = JSON.parse(localStorage.getItem(PFLAG) || "null"); }catch(e){}
+  var olds = (flag && flag.n) || 0;
+  idbRun(STORE_PENDING, "readwrite", function(st){
+    for (var j = 0; j < olds; j++) st.delete(pKey(j));
+    for (var i = 0; i < files.length; i++) st.put(files[i], pKey(i));
+  }).then(function(){
+    try{ localStorage.setItem(PFLAG, JSON.stringify({ n: files.length, ts: Date.now() })); }catch(e){}
+  }).catch(function(){});
+}
+function restorePending(){
+  var flag = null;
+  try{ flag = JSON.parse(localStorage.getItem(PFLAG) || "null"); }catch(e){}
+  if (!flag || !flag.n || Date.now() - flag.ts > 48 * 3600 * 1000) return Promise.resolve([]);
+  return openDB().then(function(d){
+    return new Promise(function(res){
+      try{
+        var st = d.transaction(STORE_PENDING, "readonly").objectStore(STORE_PENDING), out = [], left = flag.n;
+        for (var i = 0; i < flag.n; i++){
+          (function(idx){
+            var q = st.get(pKey(idx));
+            q.onsuccess = function(){ if (q.result) out[idx] = q.result; if (--left === 0) res(out.filter(Boolean)); };
+            q.onerror = function(){ if (--left === 0) res(out.filter(Boolean)); };
+          })(i);
+        }
+      }catch(e){ res([]); }
+    });
+  }).catch(function(){ return []; });
+}
+function clearPendingCache(){
+  var flag = null;
+  try{ flag = JSON.parse(localStorage.getItem(PFLAG) || "null"); }catch(e){}
+  if (flag && flag.n){
+    idbRun(STORE_PENDING, "readwrite", function(st){
+      for (var i = 0; i < flag.n; i++) st.delete(pKey(i));
+    }).catch(function(){});
+  }
+  try{ localStorage.removeItem(PFLAG); }catch(e){}
+}
+
+/* ---------- 照片选择与压缩 ---------- */
+function showPreview(files){
+  var box = document.getElementById("preview");
+  for (var k = 0; k < previewUrls.length; k++) URL.revokeObjectURL(previewUrls[k]);
+  previewUrls = [];
+  box.innerHTML = "";
+  for (var i = 0; i < files.length; i++){
+    var im = document.createElement("img");
+    var u = URL.createObjectURL(files[i]); previewUrls.push(u);
+    im.src = u; im.alt = "待上传照片"; im.setAttribute("loading", "lazy");
+    box.appendChild(im);
+  }
+}
+document.getElementById("pickPhoto").onclick = function(){ document.getElementById("photo").click(); };
+document.getElementById("photo").onchange = function(e){
+  pending = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = "";
+  if (!pending.length){ clearPendingCache(); showPreview([]); return; }
+  showPreview(pending); cachePending(pending);
+};
+var MIME_OK = ["image/png","image/jpeg","image/gif","image/webp","image/bmp","image/svg+xml","image/heic","image/heif","image/tiff"];
+function normType(t){
+  t = String(t || "").toLowerCase();
+  if (t === "image/jpg") return "image/jpeg";
+  return MIME_OK.indexOf(t) >= 0 ? t : "image/jpeg";
+}
+function drawToBlob(im, w, h, q){
+  return new Promise(function(res){
+    try{
+      var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      var cx = cv.getContext("2d");
+      cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
+      if (typeof cv.toBlob !== "function") return res(null);
+      cv.toBlob(function(b){ res(b ? new window.Blob([b], { type: "image/jpeg" }) : null); }, "image/jpeg", q);
+    }catch(e){ res(null); }
+  });
+}
+function shrink(file, side, quality){
+  return new Promise(function(res){
+    var url = null;
+    try{ url = URL.createObjectURL(file); }catch(e){ return res(null); }
+    var im = new window.Image();
+    var done = function(b){ try{ URL.revokeObjectURL(url); }catch(e){} res(b); };
+    im.onload = function(){
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      var sc = Math.min(1, side / Math.max(w, h));
+      drawToBlob(im, Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), quality).then(done);
+    };
+    im.onerror = function(){ done(null); };
+    im.src = url;
+  });
+}
+function blobToDataURL(blob){
+  return new Promise(function(res, rej){
+    var r = new FileReader();
+    r.onload = function(){ res(String(r.result)); };
+    r.onerror = function(){ rej(new Error("读取照片失败")); };
+    r.readAsDataURL(blob);
+  });
+}
+function compressImage(file){
+  var t = normType(file.type);
+  if (t === "image/heic" || t === "image/heif" || t === "image/tiff" || t === "image/svg+xml") return Promise.resolve(null);
+  if (file.size <= 160 * 1024) return Promise.resolve(file);
+  return shrink(file, 1400, 0.78).then(function(b){
+    return (b && b.size <= 480 * 1024) ? b : shrink(file, 1000, 0.65);
+  }).then(function(b){
+    if (b && b.size <= 480 * 1024) return b;
+    return shrink(file, 800, 0.55);
+  }).then(function(b){ return b || file; });
+}
+function preparePhoto(file, i, total){
+  var t = normType(file.type);
+  if (t === "image/heic" || t === "image/heif" || t === "image/tiff")
+    return Promise.reject(new Error("第 " + (i + 1) + " 张是 " + t + "，浏览器无法直接处理，请先转成 JPG 再上传"));
+  say("正在压缩第 " + (i + 1) + "/" + total + " 张照片…");
+  return compressImage(file).then(function(small){
+    var body = small || file;
+    if (body.size > 10 * 1024 * 1024) throw new Error("第 " + (i + 1) + " 张压缩后仍超过 10MB，请换一张小图");
+    return blobToDataURL(body);
+  });
+}
+
+/* ---------- 地图（Leaflet + 高德瓦片，GCJ-02） ---------- */
+var map = L.map("map", {
+  zoomControl: true, attributionControl: false,
+  zoomSnap: 0, zoomDelta: 0.5, minZoom: 3, maxZoom: 18
+}).setView([35, 104], 4.2);
+L.control.attribution({ position: "bottomleft", prefix: false }).addTo(map);
+L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", {
+  subdomains: ["1", "2", "3", "4"], maxZoom: 18, attribution: "底图 © 高德地图"
+}).addTo(map);
+var layer = L.layerGroup().addTo(map);
+var markersById = {};
+
+function pinSvg(label, color){
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">'
+    + '<path d="M15 1.5C8 1.5 2.5 7 2.5 14c0 9.3 12.5 24.5 12.5 24.5S27.5 23.3 27.5 14C27.5 7 22 1.5 15 1.5z" fill="' + color + '" stroke="#fff" stroke-width="2"/>'
+    + '<circle cx="15" cy="14" r="8.4" fill="#fff"/><text x="15" y="18.2" font-size="11.5" font-weight="bold" text-anchor="middle" fill="' + color + '" font-family="Arial">' + label + '</text></svg>';
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+function go(lat, lng, z){ try{ map.setView([lat, lng], z); }catch(e){} }
+function fitRoute(){
+  if (!rows.length){ go(35, 104, 4.2); return; }
+  var pts = [];
+  for (var i = 0; i < rows.length; i++){
+    var a = Number(rows[i]["纬度"]), b = Number(rows[i]["经度"]);
+    if (isFinite(a) && isFinite(b) && a && b) pts.push([a, b]);
+  }
+  if (!pts.length){ go(35, 104, 4.2); return; }
+  if (pts.length === 1){ go(pts[0][0], pts[0][1], 10); return; }
+  try{ map.fitBounds(pts, { padding: [40, 40], maxZoom: 10.5 }); }catch(e){}
+}
+function iwHtml(r){
+  var imgs = r["照片"] || [], lit = imgs.length && PHOTOS[imgs[0].key];
+  var h = '<div class="iw">';
+  if (lit) h += '<img src="' + escapeHtml(PHOTOS[imgs[0].key]) + '" alt="">';
+  h += '<h4>' + escapeHtml(r["城市"]) + '</h4><div class="l">' + escapeHtml(r["省份"]) + ' ｜ 第 ' + escapeHtml(r["顺序"]) + ' 站'
+    + (imgs.length ? ' · 已点亮 ' + imgs.length + ' 张' : ' · 未点亮') + '</div>'
+    + (r["到访日期"] ? '<div class="l">到访：' + escapeHtml(r["到访日期"]) + '</div>' : '')
+    + (r["记录"] ? '<div class="n">' + escapeHtml(r["记录"]) + '</div>' : '') + '</div>';
+  return h;
+}
+function renderMap(){
+  layer.clearLayers(); markersById = {};
+  var path = [];
+  rows.forEach(function(r, i){
+    var lat = Number(r["纬度"]), lng = Number(r["经度"]);
+    if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) return;
+    var imgs = r["照片"] || [], lit = imgs.length && PHOTOS[imgs[0].key];
+    var mk;
+    if (lit){
+      mk = L.marker([lat, lng], {
+        icon: L.icon({ iconUrl: PHOTOS[imgs[0].key], iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -18], className: "photo-pin" })
+      });
+    } else {
+      mk = L.marker([lat, lng], {
+        icon: L.icon({ iconUrl: pinSvg(String(i + 1), "#98a29f"), iconSize: [30, 40], iconAnchor: [15, 40], popupAnchor: [0, -36] })
+      });
+    }
+    mk.bindPopup(sanitizeHtml(iwHtml(r)), { maxWidth: 250, className: "iwpop" });
+    layer.addLayer(mk);
+    markersById[String(r.id)] = mk;
+    path.push([lat, lng]);
+  });
+  if (path.length > 1){
+    layer.addLayer(L.polyline(path, { color: "#b58a42", weight: 3, opacity: 0.9, lineCap: "round" }));
+  }
+}
+
+/* ---------- 列表与路线 ---------- */
+function renderList(){
+  if (!rows.length){
+    list.innerHTML = '<div class="empty">暂无记录。选好省份和城市，传一张照片，这座城就会在地图上亮起来。</div>';
+    document.getElementById("routebox").innerHTML = "";
+    return;
+  }
+  var h = "";
+  rows.forEach(function(r, i){
+    var imgs = r["照片"] || [], lit = imgs.length > 0;
+    h += '<div class="rec' + (lit ? ' lit' : '') + '"><div class="rrow"><span class="ord">' + (i + 1) + '</span>'
+      + '<span class="rnm">' + escapeHtml(r["城市"]) + '<small>' + escapeHtml(r["省份"]) + '</small></span>'
+      + '<span class="badge' + (lit ? ' lit' : '') + '">' + (lit ? '已点亮 · ' + imgs.length + ' 张' : '未点亮') + '</span></div>'
+      + '<div class="rmeta">' + (r["到访日期"] ? escapeHtml(r["到访日期"]) : "未填日期")
+      + (r["记录"] ? ' ｜ ' + escapeHtml(r["记录"]) : "")
+      + (r["区划代码"] ? ' ｜ 区划 ' + escapeHtml(r["区划代码"]) : "") + '</div>';
+    if (lit){
+      h += '<div class="rph">';
+      imgs.forEach(function(im, j){
+        var src = PHOTOS[im.key];
+        if (src) h += '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(im.title || "照片") + '" loading="lazy" data-photo="' + escapeHtml(r.id) + '" data-idx="' + j + '">';
+      });
+      h += '</div>';
+    }
+    h += '<div class="ract"><button class="ab" data-loc="' + escapeHtml(r.id) + '">在地图查看</button>'
+      + '<button class="ab del" data-del="' + escapeHtml(r.id) + '">删除记录</button></div></div>';
+  });
+  list.innerHTML = sanitizeHtml(h);
+  var total = 0;
+  for (var k = 1; k < rows.length; k++){
+    var a = Number(rows[k - 1]["纬度"]), b = Number(rows[k - 1]["经度"]), c = Number(rows[k]["纬度"]), d = Number(rows[k]["经度"]);
+    if (!isFinite(a) || !isFinite(c)) continue;
+    var R = 6371, rad = Math.PI / 180, x = (c - a) * rad, y = (d - b) * rad;
+    var q = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * rad) * Math.cos(c * rad) * Math.sin(y / 2) * Math.sin(y / 2);
+    total += 2 * R * Math.asin(Math.sqrt(q));
+  }
+  document.getElementById("routebox").innerHTML = sanitizeHtml('<div class="routebox">共 <b>' + rows.length + '</b> 站，路线直线距离约 <b>' + Math.round(total) + '</b> 公里（按坐标估算，不是实际路程）。地图上的连线按记录顺序生成。</div>');
+}
+function refresh(){
+  loadRecords(); setStats(); renderList();
+  try{ renderMap(); }catch(e){ say("地图图层暂不可用，记录与照片不受影响"); }
+  document.getElementById("cnt").textContent = rows.length + " 条记录";
+}
+
+/* ---------- 提交 ---------- */
+function newId(){ return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function doSubmit(){
+  var pc = provSel.value, cn = citySel.value;
+  if (!pc || !cn){ say("请先选择省份和城市"); return; }
+  var p = provOf(pc), c = cityOf(pc, cn);
+  if (!p || !c){ say("省市联动数据异常，请重新选择"); return; }
+  submitBtn.disabled = true;
+  var rec = {
+    id: newId(),
+    "省份": p.p, "城市": c.n, "区划代码": c.c || p.pc,
+    "到访日期": document.getElementById("date").value || "",
+    "顺序": rows.length + 1,
+    "纬度": c.ll[0], "经度": c.ll[1],
+    "记录": document.getElementById("note").value || "",
+    "文件名": pending.map(function(f){ return f.name || "photo.jpg"; }).join(", "),
+    "照片": []
+  };
+  var files = pending.slice();
+  var chain = Promise.resolve();
+  files.forEach(function(f, i){
+    chain = chain.then(function(){
+      return preparePhoto(f, i, files.length).then(function(dataUrl){
+        var key = rec.id + "::" + i;
+        return idbPut(STORE_PHOTOS, key, dataUrl).then(function(){
+          PHOTOS[key] = dataUrl;
+          rec["照片"].push({ title: f.name || "photo.jpg", key: key });
+        });
+      });
+    });
+  });
+  chain.then(function(){
+    rows.push(rec); saveRecords();
+    pending = []; clearPendingCache(); showPreview([]);
+    document.getElementById("date").value = ""; document.getElementById("note").value = "";
+    say("已保存：" + p.p + " · " + c.n);
+    refresh();
+  }).catch(function(err){
+    say("保存失败：" + (err && err.message ? err.message : "未知错误") + "（照片仍保留在待上传列表）");
+  }).then(function(){ submitBtn.disabled = false; });
+}
+submitBtn.onclick = doSubmit;
+
+/* ---------- 列表交互 ---------- */
+list.addEventListener("click", function(e){
+  var t = e.target;
+  var ph = t.closest("[data-photo]");
+  if (ph){
+    var r = null, rid = ph.getAttribute("data-photo");
+    for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === rid) r = rows[i];
+    var im = r && r["照片"] ? r["照片"][Number(ph.getAttribute("data-idx"))] : null;
+    if (im && PHOTOS[im.key]){
+      document.getElementById("lbImg").src = PHOTOS[im.key];
+      document.getElementById("lbCap").textContent = (r["城市"] || "") + " · " + (r["到访日期"] || "未填日期") + " · " + (im.title || "照片");
+      document.getElementById("lightbox").style.display = "flex";
+    }
+    return;
+  }
+  var lo = t.closest("[data-loc]");
+  if (lo){
+    for (var j = 0; j < rows.length; j++) if (String(rows[j].id) === lo.getAttribute("data-loc")){
+      go(Number(rows[j]["纬度"]), Number(rows[j]["经度"]), 10.5);
+      var mk = markersById[String(rows[j].id)];
+      if (mk) mk.openPopup();
+    }
+    return;
+  }
+  var de = t.closest("[data-del]");
+  if (de){
+    var id = de.getAttribute("data-del");
+    if (!window.confirm("删除这条足迹及其照片记录？")) return;
+    var rec = null;
+    for (var m = 0; m < rows.length; m++) if (String(rows[m].id) === id) rec = rows[m];
+    var imgs = rec && rec["照片"] ? rec["照片"] : [];
+    var delChain = Promise.resolve();
+    imgs.forEach(function(im2){
+      delChain = delChain.then(function(){ return idbDel(STORE_PHOTOS, im2.key).catch(function(){}); });
+    });
+    delChain.then(function(){
+      rows = rows.filter(function(x){ return String(x.id) !== String(id); });
+      rows.forEach(function(x, idx){ x["顺序"] = idx + 1; });
+      saveRecords(); refresh();
+      say("已删除记录");
+    });
+  }
+});
+
+/* ---------- 灯箱 ---------- */
+function closeLightbox(){
+  var im = document.getElementById("lbImg");
+  if (im.src && im.src.indexOf("blob:") === 0) URL.revokeObjectURL(im.src);
+  im.src = ""; document.getElementById("lightbox").style.display = "none";
+}
+document.getElementById("lbClose").onclick = closeLightbox;
+document.getElementById("lightbox").onclick = function(e){ if (e.target.id === "lightbox") closeLightbox(); };
+
+/* ---------- 备份导出 / 导入 ---------- */
+document.getElementById("exportBtn").onclick = function(){
+  idbGetAll(STORE_PHOTOS).then(function(photos){
+    var data = { version: 1, exportedAt: new Date().toISOString(), records: rows, photos: photos || {} };
+    var blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+    var a = document.createElement("a");
+    var d = new Date(), pad = function(n){ return (n < 10 ? "0" : "") + n; };
+    a.href = URL.createObjectURL(blob);
+    a.download = "travel-diary-backup-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    say("备份已导出，包含 " + rows.length + " 条记录");
+  }).catch(function(err){ say("导出失败：" + (err && err.message ? err.message : "未知错误")); });
+};
+document.getElementById("importBtn").onclick = function(){ document.getElementById("importFile").click(); };
+document.getElementById("importFile").onchange = function(e){
+  var f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function(){
+    var data;
+    try{ data = JSON.parse(String(r.result)); }
+    catch(err){ say("导入失败：JSON 解析错误"); return; }
+    if (!data || !Array.isArray(data.records)){ say("导入失败：文件格式不正确"); return; }
+    if (!window.confirm("导入将覆盖当前全部记录（" + rows.length + " 条 → " + data.records.length + " 条），是否继续？")) return;
+    var photos = data.photos || {};
+    openDB().then(function(db){
+      return new Promise(function(res, rej){
+        try{
+          var tx = db.transaction([STORE_PHOTOS], "readwrite"), st = tx.objectStore(STORE_PHOTOS);
+          st.clear();
+          for (var k in photos) if (Object.prototype.hasOwnProperty.call(photos, k)) st.put(photos[k], k);
+          tx.oncomplete = function(){ res(); };
+          tx.onerror = function(){ rej(new Error("照片写入失败")); };
+        }catch(err){ rej(err); }
+      });
+    }).then(function(){
+      try{ localStorage.setItem(LS_KEY, JSON.stringify(data.records)); }catch(err){ throw new Error("记录写入失败"); }
+      return loadPhotos();
+    }).then(function(){
+      refresh(); fitRoute();
+      say("导入完成：" + data.records.length + " 条记录");
+    }).catch(function(err){ say("导入失败：" + (err && err.message ? err.message : "未知错误")); });
+  };
+  r.onerror = function(){ say("导入失败：读取文件出错"); };
+  r.readAsText(f);
+};
+
+/* ---------- 启动 ---------- */
+restorePending().then(function(files){
+  if (files && files.length){ pending = files; showPreview(files); }
+  submitBtn.disabled = false;
+  return loadPhotos();
+}).then(function(){
+  refresh();
+  fitRoute();
+}).catch(function(){
+  submitBtn.disabled = false;
+  refresh();
+});
+</script>
+</body>
+</html>
